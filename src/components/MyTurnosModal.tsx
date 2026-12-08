@@ -13,9 +13,10 @@ interface MyTurnosModalProps {
   isOpen: boolean;
   onClose: () => void;
   onTurnoCancelled?: () => void;
+  onFinishConsultation?: () => void;
 }
 
-export const MyTurnosModal: React.FC<MyTurnosModalProps> = ({ isOpen, onClose, onTurnoCancelled }) => {
+export const MyTurnosModal: React.FC<MyTurnosModalProps> = ({ isOpen, onClose, onTurnoCancelled, onFinishConsultation }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchType, setSearchType] = useState<'dni' | 'ticket'>('dni');
   const [loading, setLoading] = useState(false);
@@ -32,6 +33,19 @@ export const MyTurnosModal: React.FC<MyTurnosModalProps> = ({ isOpen, onClose, o
   const [cancelSuccessMsg, setCancelSuccessMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const handleCloseAfterConsultation = () => {
+    const hadConsultedResults = Boolean(results && results.length > 0);
+    setResults(null);
+    setSelectedAppointment(null);
+    setSearchTerm('');
+    setError(null);
+    setCancelSuccessMsg(null);
+    onClose();
+    if (hadConsultedResults) {
+      onFinishConsultation?.();
+    }
+  };
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -132,8 +146,8 @@ export const MyTurnosModal: React.FC<MyTurnosModalProps> = ({ isOpen, onClose, o
             </div>
           </div>
           <button 
-            onClick={onClose} 
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
+            onClick={handleCloseAfterConsultation} 
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
             aria-label="Cerrar modal"
           >
             <X className="w-6 h-6" />
@@ -538,6 +552,19 @@ export const MyTurnosModal: React.FC<MyTurnosModalProps> = ({ isOpen, onClose, o
                           );
                         })
                       )}
+                    </div>
+                  )}
+
+                  {results.length > 0 && (
+                    <div className="pt-3 border-t border-slate-200 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleCloseAfterConsultation}
+                        className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Finalizar Consulta y Salir</span>
+                      </button>
                     </div>
                   )}
                 </div>

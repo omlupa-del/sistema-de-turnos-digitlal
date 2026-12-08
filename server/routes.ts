@@ -2,6 +2,24 @@ import express, { Request, Response, NextFunction } from 'express';
 import { db } from './db.ts';
 import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
+import path from 'path';
+import fs from 'fs';
+import { GoogleGenAI } from '@google/genai';
+
+const ttsAi = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+const WELCOME_VOICE_CACHE = new Map<string, Buffer>();
+const VOICE_CACHE_DIR = path.resolve(process.cwd(), 'data', 'voice_cache');
 
 export const router = express.Router();
 
@@ -1503,5 +1521,137 @@ router.post('/admin/patients/:id/clinical-notes', adminAuth, (req, res) => {
     res.status(201).json({ success: true, message: 'Evolución clínica registrada en la historia de salud', note: createdNote });
   } catch (err: any) {
     res.status(500).json({ error: 'Error al registrar evolución médica', details: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// WELCOME & FAREWELL VOICE (GEMINI 3.8 FLASH LITE TTS)
+// ----------------------------------------------------
+async function synthesizeHospitalVoice(
+  cacheKey: string,
+  spokenScript: string,
+  style: string
+): Promise<Buffer> {
+  const cachedMem = WELCOME_VOICE_CACHE.get(cacheKey);
+  if (cachedMem) return cachedMem;
+
+  if (!fs.existsSync(VOICE_CACHE_DIR)) {
+    fs.mkdirSync(VOICE_CACHE_DIR, { recursive: true });
+  }
+  const cacheFilePath = path.join(VOICE_CACHE_DIR, `${cacheKey}.wav`);
+  if (fs.existsSync(cacheFilePath)) {
+    const fileBuf = fs.readFileSync(cacheFilePath);
+    WELCOME_VOICE_CACHE.set(cacheKey, fileBuf);
+    return fileBuf;
+  }
+
+  if (!ttsAi) {
+    throw new Error('TTS_NOT_CONFIGURED');
+  }
+
+  const response = await ttsAi.models.generateContent({
+    model: 'gemini-3.8-flash-lite-tts',
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: spokenScript,
+            speechMetadata: { style },
+          },
+        ],
+      },
+    ],
+    config: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: 'Kore' },
+        },
+      },
+    },
+  });
+
+  const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+  if (!base64Audio) {
+    throw new Error('TTS_EMPTY_RESPONSE');
+  }
+
+  const wavBuffer = Buffer.from(base64Audio, 'base64');
+  WELCOME_VOICE_CACHE.set(cacheKey, wavBuffer);
+  fs.writeFileSync(cacheFilePath, wavBuffer);
+  return wavBuffer;
+}
+
+router.get('/welcome-voice', async (req: Request, res: Response) => {
+  try {
+    const periodParam = String(req.query.period || 'morning');
+    const period: 'morning' | 'afternoon' | 'evening' =
+      periodParam === 'afternoon' || periodParam === 'evening' ? periodParam : 'morning';
+
+    const greeting =
+      period === 'morning'
+        ? '¡Buenos días!'
+        : period === 'afternoon'
+        ? '¡Buenas tardes!'
+        : '¡Buenas noches!';
+
+    const cacheKey = `welcome_${period}_v2`;
+    const spokenScript = `${greeting} Bienvenido al Hospital Municipal Doctor Eva Perón de Punta Alta. Nuestras puertas se abren para recibirte en una nueva era de salud pública: más humana, inteligente y sin esperas.`;
+
+    const wavBuffer = await synthesizeHospitalVoice(
+      cacheKey,
+      spokenScript,
+      'Warm, inspiring, serene Argentine Spanish futuristic hospital concierge greeting with clear articulation and welcoming emotion'
+    );
+
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(wavBuffer);
+  } catch (err: any) {
+    if (err?.message === 'TTS_NOT_CONFIGURED') {
+      return res.status(503).json({
+        error: 'Servicio de voz neuronal no configurado en este entorno',
+      });
+    }
+    console.error('[Welcome Voice TTS Error]:', err?.message || err);
+    return res.status(500).json({
+      error: 'No se pudo sintetizar la voz de bienvenida',
+      details: err?.message,
+    });
+  }
+});
+
+router.get('/farewell-voice', async (req: Request, res: Response) => {
+  try {
+    const typeParam = String(req.query.type || 'booking');
+    const type: 'booking' | 'lookup' = typeParam === 'lookup' ? 'lookup' : 'booking';
+
+    const cacheKey = `farewell_${type}_v1`;
+    const spokenScript =
+      type === 'lookup'
+        ? 'Muchas gracias por consultar tus turnos en el Hospital Municipal Doctor Eva Perón de Punta Alta. Siempre estamos cerca para cuidar tu salud y la de tu familia. ¡Hasta pronto!'
+        : 'Muchas gracias por gestionar tu turno en el Hospital Municipal Doctor Eva Perón de Punta Alta. Tu lugar ya quedó reservado. Te esperamos con la mejor atención médica. ¡Hasta pronto!';
+
+    const wavBuffer = await synthesizeHospitalVoice(
+      cacheKey,
+      spokenScript,
+      'Warm, grateful, reassuring Argentine Spanish futuristic hospital concierge farewell with gentle poise'
+    );
+
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(wavBuffer);
+  } catch (err: any) {
+    if (err?.message === 'TTS_NOT_CONFIGURED') {
+      return res.status(503).json({
+        error: 'Servicio de voz neuronal no configurado en este entorno',
+      });
+    }
+    console.error('[Farewell Voice TTS Error]:', err?.message || err);
+    return res.status(500).json({
+      error: 'No se pudo sintetizar la voz de despedida',
+      details: err?.message,
+    });
   }
 });

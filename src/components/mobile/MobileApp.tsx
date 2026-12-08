@@ -28,7 +28,8 @@ interface MobileAppProps {
   onOpenFlyer?: () => void;
   onOpenConsultorio?: () => void;
   onOpenQrModal?: () => void;
-  onOpenEntrancePortal?: () => void;
+  onFinishVisit?: (reason: 'booking' | 'lookup') => void;
+  autoOpenDoor?: boolean;
 }
 
 export const MobileApp: React.FC<MobileAppProps> = ({ 
@@ -39,7 +40,8 @@ export const MobileApp: React.FC<MobileAppProps> = ({
   onOpenFlyer,
   onOpenConsultorio,
   onOpenQrModal,
-  onOpenEntrancePortal
+  onFinishVisit,
+  autoOpenDoor = true
 }) => {
   // Mobile views:
   // 'welcome' | 'specialty' | 'doctor' | 'date_time' | 'patient_form' | 'summary' | 'confirmed' | 'exhausted' | 'lookup'
@@ -425,7 +427,11 @@ export const MobileApp: React.FC<MobileAppProps> = ({
               else if (mobileStep === 'patient_form') setMobileStep('date_time');
               else if (mobileStep === 'summary') setMobileStep('patient_form');
               else if (mobileStep === 'exhausted') setMobileStep('date_time');
-              else if (mobileStep === 'lookup') setMobileStep('welcome');
+              else if (mobileStep === 'lookup') {
+                const hadResults = lookupResults.length > 0;
+                setMobileStep('welcome');
+                if (hadResults) onFinishVisit?.('lookup');
+              }
               else setMobileStep('welcome');
             }}
             className="w-9 h-9 rounded-full flex items-center justify-center text-slate-700 hover:bg-slate-100 transition active:scale-95"
@@ -650,7 +656,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
             <div className="relative overflow-hidden w-full h-60 bg-sky-950">
               <HospitalDoorFacade
                 variant="mobile"
-                onOpenFullEntrance={onOpenEntrancePortal}
+                autoOpenReady={autoOpenDoor}
               />
               {/* Organic wave mask at bottom of photo */}
               <div className="absolute inset-x-0 bottom-0 z-30 pointer-events-none">
@@ -1606,11 +1612,14 @@ export const MobileApp: React.FC<MobileAppProps> = ({
               </div>
 
               <button
-                onClick={handleResetToHome}
-                className="w-full py-3 bg-white hover:bg-slate-50 text-sky-800 font-bold rounded-2xl text-xs sm:text-sm border-2 border-sky-300 transition flex items-center justify-center gap-2 mt-2"
+                onClick={() => {
+                  handleResetToHome();
+                  onFinishVisit?.('booking');
+                }}
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-2xl text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2 mt-2 cursor-pointer"
               >
-                <Home className="w-4 h-4" />
-                <span>Volver al inicio</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Finalizar y salir</span>
               </button>
             </div>
           </div>
@@ -2037,10 +2046,14 @@ export const MobileApp: React.FC<MobileAppProps> = ({
           <div className="pt-4 border-t border-slate-200 mt-6">
             <button
               type="button"
-              onClick={() => setMobileStep('welcome')}
-              className="w-full py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition text-center cursor-pointer"
+              onClick={() => {
+                const hadResults = lookupResults.length > 0;
+                setMobileStep('welcome');
+                if (hadResults) onFinishVisit?.('lookup');
+              }}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition text-center cursor-pointer"
             >
-              Volver al inicio
+              {lookupResults.length > 0 ? 'Finalizar consulta y salir' : 'Volver al inicio'}
             </button>
           </div>
         </div>

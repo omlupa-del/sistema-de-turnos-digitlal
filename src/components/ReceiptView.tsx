@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Printer, Calendar, Clock, MapPin, User, FileText, AlertTriangle, ArrowLeft, Copy, Check, Download, Share2, FileDown } from 'lucide-react';
+import { CheckCircle2, Printer, Calendar, Clock, MapPin, User, FileText, AlertTriangle, ArrowLeft, Copy, Check, Download, Share2, FileDown, LogOut } from 'lucide-react';
 import { api } from '../api.ts';
 import { downloadReceiptImage, downloadReceiptHtml, getWhatsAppShareUrl, copyAppointmentSummary } from '../utils/receiptDownload.ts';
 import { generateStyledHospitalQr } from '../utils/qrStyler.ts';
@@ -8,12 +8,14 @@ interface ReceiptViewProps {
   appointment: any;
   onNewBooking: () => void;
   onCancelled?: () => void;
+  onFinishVisit?: () => void;
 }
 
 export const ReceiptView: React.FC<ReceiptViewProps> = ({
   appointment,
   onNewBooking,
-  onCancelled
+  onCancelled,
+  onFinishVisit
 }) => {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -127,12 +129,23 @@ export const ReceiptView: React.FC<ReceiptViewProps> = ({
           <span className="font-bold text-slate-900 block mb-0.5">Identificador de Turno: {ticketCode}</span>
           <p>El cupo ha sido reintegrado a la agenda del profesional para que otro paciente pueda disponer de la consulta médica.</p>
         </div>
-        <button
-          onClick={onNewBooking}
-          className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition"
-        >
-          Solicitar un nuevo turno
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={onNewBooking}
+            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition cursor-pointer"
+          >
+            Solicitar un nuevo turno
+          </button>
+          {onFinishVisit && (
+            <button
+              onClick={onFinishVisit}
+              className="px-6 py-2.5 bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Finalizar y Salir</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -227,15 +240,25 @@ export const ReceiptView: React.FC<ReceiptViewProps> = ({
         </div>
       </div>
 
-      {/* Return button */}
-      <div className="no-print mb-4 flex justify-between items-center">
+      {/* Return & Finish bar */}
+      <div className="no-print mb-4 flex flex-wrap justify-between items-center gap-3">
         <button
           onClick={onNewBooking}
-          className="text-xs font-bold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition"
+          className="text-xs font-bold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Solicitar otro turno</span>
         </button>
+
+        {onFinishVisit && (
+          <button
+            onClick={onFinishVisit}
+            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm rounded-xl transition shadow-sm inline-flex items-center gap-2 cursor-pointer"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Finalizar Gestión y Salir</span>
+          </button>
+        )}
       </div>
 
       {/* OFFICIAL PRINTABLE VOUCHER / COMPROBANTE OFICIAL */}

@@ -24,7 +24,8 @@ interface BookingWizardProps {
   textSize: 'normal' | 'large' | 'xl';
   onOpenPresentation?: () => void;
   onOpenFlyer?: () => void;
-  onOpenEntrancePortal?: () => void;
+  onFinishBookingVisit?: () => void;
+  autoOpenDoor?: boolean;
 }
 
 export const BookingWizard: React.FC<BookingWizardProps> = ({ 
@@ -32,7 +33,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   textSize,
   onOpenPresentation,
   onOpenFlyer,
-  onOpenEntrancePortal
+  onFinishBookingVisit,
+  autoOpenDoor = true
 }) => {
   // Wizard steps: 1: Especialidad, 2: Profesional, 3: Fecha y Cupo, 4: Datos del Paciente, 5: Confirmado
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -269,6 +271,10 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         appointment={confirmedAppointment}
         onNewBooking={handleReset}
         onCancelled={() => handleReset()}
+        onFinishVisit={() => {
+          handleReset();
+          onFinishBookingVisit?.();
+        }}
       />
     );
   }
@@ -338,11 +344,11 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           </div>
         </div>
 
-        {/* Interactive Hospital Facade with Smart Sliding Doors & Futuristic Welcome */}
+        {/* Interactive Hospital Facade with Automatic Smart Sliding Doors */}
         <div className="lg:col-span-5 relative min-h-80 lg:min-h-full bg-slate-950 overflow-hidden">
           <HospitalDoorFacade
             variant="desktop"
-            onOpenFullEntrance={onOpenEntrancePortal}
+            autoOpenReady={autoOpenDoor}
           />
         </div>
       </div>

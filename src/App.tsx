@@ -36,22 +36,25 @@ export default function App() {
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isFlyerOpen, setIsFlyerOpen] = useState(false);
   const [showPresenterToolbar, setShowPresenterToolbar] = useState(false);
-  const [isEntranceOpen, setIsEntranceOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+  const [doorOverlay, setDoorOverlay] = useState<{
+    open: boolean;
+    mode: 'enter' | 'exit';
+    exitReason?: 'booking' | 'lookup';
+  }>(() => {
+    if (typeof window === 'undefined') return { open: false, mode: 'enter' };
     const p = new URLSearchParams(window.location.search);
     if (p.has('admin') || p.has('consultorio') || p.has('especialista') || p.has('medico') || p.has('lookup')) {
-      return false;
+      return { open: false, mode: 'enter' };
     }
-    return !sessionStorage.getItem('hep_entrance_seen');
+    return { open: true, mode: 'enter' };
   });
 
-  const handleCloseEntrance = () => {
-    setIsEntranceOpen(false);
-    try {
-      sessionStorage.setItem('hep_entrance_seen', '1');
-    } catch {
-      // ignore storage restrictions
-    }
+  const handleCompleteDoorCeremony = () => {
+    setDoorOverlay(prev => ({ ...prev, open: false }));
+  };
+
+  const triggerFarewell = (reason: 'booking' | 'lookup') => {
+    setDoorOverlay({ open: true, mode: 'exit', exitReason: reason });
   };
 
   // Admin user state
@@ -198,7 +201,8 @@ export default function App() {
               initialLookupOpen={currentView === 'lookup'}
               onOpenPresentation={() => setIsPresentationOpen(true)}
               onOpenFlyer={() => setIsFlyerOpen(true)}
-              onOpenEntrancePortal={() => setIsEntranceOpen(true)}
+              onFinishVisit={triggerFarewell}
+              autoOpenDoor={!doorOverlay.open}
             />
           </div>
         ) : (
@@ -208,31 +212,23 @@ export default function App() {
             textSize={textSize}
             onOpenPresentation={() => setIsPresentationOpen(true)}
             onOpenFlyer={() => setIsFlyerOpen(true)}
-            onOpenEntrancePortal={() => setIsEntranceOpen(true)}
+            onFinishBookingVisit={() => triggerFarewell('booking')}
+            autoOpenDoor={!doorOverlay.open}
           />
         )}
       </main>
 
       {/* Modals */}
       <HospitalFuturisticEntrance
-        isOpen={isEntranceOpen}
-        onEnterPortal={() => {
-          handleCloseEntrance();
-          setCurrentView('booking');
-        }}
-        onOpenLookup={() => {
-          handleCloseEntrance();
-          if (isMobileMode) {
-            setCurrentView('lookup');
-          } else {
-            setIsLookupModalOpen(true);
-          }
-        }}
-        onDismiss={handleCloseEntrance}
+        isOpen={doorOverlay.open}
+        mode={doorOverlay.mode}
+        exitReason={doorOverlay.exitReason}
+        onComplete={handleCompleteDoorCeremony}
       />
       <MyTurnosModal
         isOpen={isLookupModalOpen}
         onClose={() => setIsLookupModalOpen(false)}
+        onFinishConsultation={() => triggerFarewell('lookup')}
       />
 
       <QrModal
