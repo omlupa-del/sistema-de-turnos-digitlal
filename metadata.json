@@ -1,0 +1,8 @@
+{
+  "name": "Sistema Digital de Turnos Médicos - Hospital Eva Perón de Punta Alta",
+  "description": "Sistema institucional de gestión y reserva de turnos médicos por especialista para el Hospital Municipal Eva Perón de Punta Alta, Coronel Rosales, Buenos Aires.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
